@@ -524,8 +524,16 @@ function cView_(k, fresh) {
     delete x.marked;
   });
   const finished = days.length > 0 && days.every(x => x.st === 'done');
+  // 사진 날짜·시간대 옮기기 / 숨기기: 일정의 custPhotoDay = {파일id: "YYYY-MM-DD" | "YYYY-MM-DD/아침|점심|저녁" | "hide"}
+  const ov = {}; evs.forEach(id => { const m = E[id].custPhotoDay; if (m && typeof m === 'object') Object.keys(m).forEach(k => { ov[k] = String(m[k]); }); });
   const photoDays = {};
-  evs.forEach(id => cPhotos_(id, E[id]).forEach(d => { (photoDays[d.day] = photoDays[d.day] || []).push.apply(photoDays[d.day], d.files); }));
+  evs.forEach(id => cPhotos_(id, E[id]).forEach(d => d.files.forEach(f => {
+    let day = d.day; const o = ov[f.id];
+    if (o === 'hide') return;
+    if (o) { const mm = /^(\d{4}-\d\d-\d\d)(?:\/(아침|점심|저녁))?$/.exec(o); if (mm) { day = mm[1]; if (mm[2]) f.s = mm[2]; } }
+    (photoDays[day] = photoDays[day] || []).push(f);
+  })));
+  Object.keys(photoDays).forEach(d => photoDays[d].sort((a, b) => (a.t || '') < (b.t || '') ? -1 : (a.t || '') > (b.t || '') ? 1 : 0));
   const rooms = [];
   evs.forEach(id => (E[id].rooms || []).forEach(r => { if (typeof r === 'string' && rooms.indexOf(r) < 0) rooms.push(r); }));
   const v = {
@@ -553,6 +561,12 @@ function cFolder_(ev, e) {
   }
   return byName[0] || byName[1] || null;
 }
+// 사진 찍은 시각 HH:mm (한국 시간) — 설명의 taken → 파일 이름의 시각
+function cTime_(x) {
+  try { const d = JSON.parse(x.getDescription() || '{}'); if (d.taken) { const t = new Date(d.taken); if (!isNaN(t)) return Utilities.formatDate(t, TZ, 'HH:mm'); } } catch (err) {}
+  const n = x.getName(), m = /^(\d\d)(\d\d)\d\d_/.exec(n) || /\d{8}_(\d\d)(\d\d)\d\d/.exec(n);
+  return m && +m[1] < 24 ? m[1] + ':' + m[2] : '';
+}
 function cPhotos_(ev, e) {
   const f = cFolder_(ev, e); if (!f) return [];
   const days = [], it = f.getFolders();
@@ -562,10 +576,10 @@ function cPhotos_(ev, e) {
       const x = fi.next(), mt = x.getMimeType();
       if (!/^(image|video)\//.test(mt)) continue;
       if (/^video\//.test(mt) && x.getSize() > 20 * 1024 * 1024) continue; // 큰 동영상은 고객 화면에선 뺌
-      files.push({id: x.getId(), v: /^video\//.test(mt), n: x.getName()});
+      files.push({id: x.getId(), v: /^video\//.test(mt), n: x.getName(), t: cTime_(x)});
     }
-    files.sort((a, b) => a.n < b.n ? -1 : 1);
-    if (files.length) days.push({day: d.getName(), files: files.map(x => ({id: x.id, v: x.v}))});
+    files.sort((a, b) => (a.t || a.n) < (b.t || b.n) ? -1 : 1);
+    if (files.length) days.push({day: d.getName(), files: files.map(x => ({id: x.id, v: x.v, t: x.t}))});
   }
   days.sort((a, b) => a.day < b.day ? 1 : -1);
   return days;
