@@ -517,6 +517,9 @@ function cView_(k, fresh) {
     o.marked = o.marked && x.marked;
   }));
   const days = Object.keys(byDay).sort().map(d => byDay[d]);
+  // 날짜별 작업 이름 바꾸기 (고객 요청 수정 작업 등): 일정의 custDayWork = {날짜: [작업, ...]}
+  const dw = e.custDayWork && typeof e.custDayWork === 'object' ? e.custDayWork : {};
+  days.forEach(x => { if (Array.isArray(dw[x.d]) && dw[x.d].length) x.work = dw[x.d].map(w => String(w).slice(0, 80)).slice(0, 6); });
   let done = 0;
   days.forEach(x => {
     x.st = x.marked || x.d < today ? 'done' : x.d === today ? 'today' : 'next';

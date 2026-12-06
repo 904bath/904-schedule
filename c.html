@@ -96,6 +96,7 @@
   .grid img{width:100%;height:100%;object-fit:cover;display:block}
   img[data-src]:not([src]){visibility:hidden}
   .grid .pl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;text-shadow:0 1px 6px rgba(0,0,0,.6);pointer-events:none}
+  .grid .hid{display:none}
   .grid .more{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(17,18,20,.6);color:#fff;font:800 17px var(--fx)}
   .mat{list-style:none;margin:0;padding:0}.mat li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px dashed #BFC3C9;font-size:14.5px}.mat li:first-child{border-top:0;padding-top:0}.mat b{font-weight:900;white-space:nowrap}
   .call{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -220,12 +221,13 @@
       order.sort(function(a, b){ return (a ? SL.indexOf(a) : 9) - (b ? SL.indexOf(b) : 9); });
       var multi = order.length > 1 || (order[0] && r.files.length > 4);
       var gal = order.map(function(g){
-        var files = groups[g], show = files.slice(0, 8), more = files.length - show.length, start = LB.length;
+        var files = groups[g], cut = files.length > 8 ? 7 : files.length, start = LB.length;
         files.forEach(function(f){ LB.push(f); });
         var fixed = files.some(function(f){ return f.s; }), t0 = fixed ? "" : files[0].t, t1 = fixed ? "" : files[files.length - 1].t; // 옮긴 사진은 실제 찍은 시각을 안 보여줌
         return (multi && g ? '<div class="slot"><b>' + g + '</b>' + (t0 ? '<span>' + esc(t0) + (t1 && t1 !== t0 ? " ~ " + esc(t1) : "") + '</span>' : "") + '</div>' : "") +
-          '<div class="grid">' + show.map(function(f, i){ var last = more > 0 && i === show.length - 1;
-          return '<button type="button" data-i="' + (start + i) + '" aria-label="사진 크게 보기"><img alt="" data-src="' + esc(f.id) + '">' + (f.v && !last ? '<span class="pl">▶</span>' : "") + (last ? '<span class="more">+' + (more + 1) + '</span>' : "") + '</button>'; }).join("") + '</div>';
+          '<div class="grid">' + files.map(function(f, i){
+            return '<button type="button" class="ph' + (i >= cut ? ' hid' : '') + '" data-i="' + (start + i) + '" aria-label="사진 크게 보기"><img alt="" ' + (i >= cut ? 'data-later="' : 'data-src="') + esc(f.id) + '">' + (f.v ? '<span class="pl">▶</span>' : "") + '</button>'; }).join("") +
+          (files.length > cut ? '<button type="button" class="moreb" aria-label="사진 ' + (files.length - cut) + '장 더 보기"><img alt="" data-src="' + esc(files[cut].id) + '"><span class="more">+' + (files.length - cut) + '</span></button>' : "") + '</div>';
       }).join("");
       return '<li class="' + r.st + '"><span class="dot"></span><div class="dh"><span class="d">' + esc(md(r.d)) + '</span><span class="tag2">' + (r.work ? tag : "현장 사진") + '</span></div>' +
         (r.work ? '<div class="work">' + r.work.map(esc).join(" · ") + '</div>' : "") + gal + '</li>';
@@ -281,7 +283,10 @@
     }).catch(function(){ if (LB[LI] === f) $("lbm").textContent = (LI + 1) + " / " + LB.length + " · 크게 불러오지 못했어요"; });
   }
   function close(){ var lb = $("lb"), v = lb.querySelector("video"); if (v) v.remove(); lb.classList.remove("on"); $("lbi").src = ""; document.body.style.overflow = ""; }
-  document.addEventListener("click", function(e){ var b = e.target.closest && e.target.closest(".grid button"); if (b) open(+b.dataset.i); });
+  document.addEventListener("click", function(e){
+    var m = e.target.closest && e.target.closest(".moreb");
+    if (m) { var g = m.parentNode; g.querySelectorAll(".hid").forEach(function(b){ b.classList.remove("hid"); var im = b.querySelector("img[data-later]"); if (im) { im.setAttribute("data-src", im.getAttribute("data-later")); im.removeAttribute("data-later"); } }); m.remove(); lazy(); return; }
+    var b = e.target.closest && e.target.closest(".grid button.ph"); if (b) open(+b.dataset.i); });
   $("lbx").onclick = close;
   $("lbp").onclick = function(e){ e.stopPropagation(); open(LI - 1); };
   $("lbn").onclick = function(e){ e.stopPropagation(); open(LI + 1); };
