@@ -536,6 +536,14 @@ function cView_(k, fresh) {
     if (o) { const mm = /^(\d{4}-\d\d-\d\d)(?:\/(아침|점심|저녁))?$/.exec(o); if (mm) { day = mm[1]; if (mm[2]) f.s = mm[2]; } }
     (photoDays[day] = photoDays[day] || []).push(f);
   })));
+  // 아침에 올린 사진(11시 전)은 일 시작 전 모습 = 전날 저녁 결과 → 같은 공정이 이어지는 날이면 전날 저녁으로 (첫날 아침은 그대로)
+  days.forEach((x, i) => {
+    const p = days[i - 1], list = photoDays[x.d]; if (!p || !list) return;
+    if (!x.work.some(w => p.work.indexOf(w) >= 0)) return;
+    const keep = [];
+    list.forEach(f => { if (!f.s && f.t && f.t < '11:00') { f.s = '저녁'; (photoDays[p.d] = photoDays[p.d] || []).push(f); } else keep.push(f); });
+    if (keep.length) photoDays[x.d] = keep; else delete photoDays[x.d];
+  });
   Object.keys(photoDays).forEach(d => photoDays[d].sort((a, b) => (a.t || '') < (b.t || '') ? -1 : (a.t || '') > (b.t || '') ? 1 : 0));
   const rooms = [];
   evs.forEach(id => (E[id].rooms || []).forEach(r => { if (typeof r === 'string' && rooms.indexOf(r) < 0) rooms.push(r); }));
