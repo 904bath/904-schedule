@@ -469,9 +469,9 @@ function cIds_(k) {
   return new Set([].concat.apply([], v.photos.map(d => d.files.map(f => f.id))));
 }
 const CU_LABEL = {prot: '보양 (바닥·가구 보호)', demo: '철거', waste: '폐기물 처리', plumb: '설비 (배관)', elec: '전기', wp1: '방수 · 액체방수', wp2: '방수 · 도막 1차',
-  wp3: '방수 · 도막 2차', tile: '타일 시공', meji: '줄눈 (메지)', sani: '도기 설치 (변기·세면대)', dome: '돔천장', sil: '실리콘 마감', etc: '마무리 작업'};
+  wp3: '방수 · 도막 2차', tile: '타일 시공', meji: '줄눈 (메지)', sani: '도기 설치 (변기·세면대)', dome: '돔천장', sil: '실리콘 마감', etc: '콘센트·악세사리 마감'};
 const CU_ORDER = ['prot', 'demo', 'waste', 'plumb', 'elec', 'wp1', 'wp2', 'wp3', 'tile', 'meji', 'sani', 'dome', 'sil', 'etc'];
-const CK_LABEL = {prot: '보양', demo: '철거', waste: '폐기물 처리', plumb: '설비', elec: '전기', wp: '방수', tile: '타일 시공', sani: '도기 설치', dome: '돔천장', sil: '실리콘 마감', etc: '마무리 작업'};
+const CK_LABEL = {prot: '보양', demo: '철거', waste: '폐기물 처리', plumb: '설비', elec: '전기', wp: '방수', tile: '타일 시공', sani: '도기 설치', dome: '돔천장', sil: '실리콘 마감', etc: '콘센트·악세사리 마감'};
 function cDays_(a, b) {
   const out = [], d = new Date(a + 'T00:00:00Z'), end = new Date(b + 'T00:00:00Z');
   for (let i = 0; d <= end && i < 120; i++) { out.push(Utilities.formatDate(d, 'UTC', 'yyyy-MM-dd')); d.setUTCDate(d.getUTCDate() + 1); }
