@@ -126,7 +126,14 @@
   var esc = function(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
   var md = function(d){ var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(d || ""); if (!m) return d || ""; var w = new Date(+m[1], +m[2]-1, +m[3]).getDay(); return (+m[2]) + "." + (+m[3]) + " (" + WD[w] + ")"; };
   var n = 0;
+  // 예시 화면 (c.html?k=demo): 철거~케라폭시 전체 공정을 가정한 가짜 데이터·그림 (실제 고객 정보 없음)
+  var DEMO = K === "demo", DM = null;
   function api(params, timeout){
+    if (DEMO) return (DM ? Promise.resolve(DM) : fetch("c-demo.json").then(function(r){ return r.json(); }).then(function(j){ DM = j; return j; })).then(function(j){
+      if (params.view === "cj") return j.v;
+      if (params.view === "ct") { var o = {}; String(params.ids).split(".").forEach(function(i){ o[i] = j.t[i]; }); return o; }
+      return j.t[params.id];
+    });
     return new Promise(function(ok, no){
       var cb = "_c" + Date.now().toString(36) + (n++), s = document.createElement("script"), done = false;
       var t = setTimeout(function(){ fin(); no(new Error("연결이 늦어요. 잠시 후 다시 열어 주세요")); }, timeout || 30000);
