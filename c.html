@@ -197,7 +197,7 @@
       var gal = order.map(function(g){
         var files = groups[g], show = files.slice(0, 8), more = files.length - show.length, start = LB.length;
         files.forEach(function(f){ LB.push(f); });
-        var t0 = files[0].t, t1 = files[files.length - 1].t;
+        var fixed = files.some(function(f){ return f.s; }), t0 = fixed ? "" : files[0].t, t1 = fixed ? "" : files[files.length - 1].t; // 옮긴 사진은 실제 찍은 시각을 안 보여줌
         return (multi && g ? '<div class="slot"><b>' + g + '</b>' + (t0 ? '<span>' + esc(t0) + (t1 && t1 !== t0 ? " ~ " + esc(t1) : "") + '</span>' : "") + '</div>' : "") +
           '<div class="grid">' + show.map(function(f, i){ var last = more > 0 && i === show.length - 1;
           return '<button type="button" data-i="' + (start + i) + '" aria-label="사진 크게 보기"><img alt="" data-src="' + esc(f.id) + '">' + (f.v && !last ? '<span class="pl">▶</span>' : "") + (last ? '<span class="more">+' + (more + 1) + '</span>' : "") + '</button>'; }).join("") + '</div>';
