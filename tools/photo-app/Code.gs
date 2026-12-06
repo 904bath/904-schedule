@@ -35,6 +35,7 @@ const isDay_ = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
+  if (p.view === 'cj' || p.view === 'ct' || p.view === 'cp') return customerApi_(p); // 고객 공유 페이지 (904-schedule/c.html)
   if (p.view === 'photos' && p.ids) { // 외주 요청서·시공요청서에서 고른 사진만 (업체용)
     const g = HtmlService.createTemplateFromFile('Gallery');
     const ids = String(p.ids).split('.').filter(x => /^[\w-]{20,60}$/.test(x)).slice(0, 15);
@@ -426,4 +427,142 @@ function setupWarm() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'warmCache').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('warmCache').timeBased().everyHours(4).create();
   const t0 = Date.now(); warmCache(); Logger.log('warm ok ' + (Date.now() - t0) + 'ms');
+}
+
+
+// ───────── 고객 공유 (904bath.github.io/904-schedule/c.html?k=코드) ─────────
+// 캘린더 일정 창 [👪 고객 공유] 버튼이 일정 id로 코드를 만듦 — 코드 = HMAC(CKEY, 일정 id) 앞 12자
+// 고객은 그 현장 하나만: 공정 일정·완성도·현장사진. 주소·비번·금액·업체명은 안 내려보냄
+// CKEY: 캘린더 custshare.js 의 값과 같아야 함 — 공개 저장소에는 비워 두고, 앱스 스크립트 배포본에만 실제 값을 넣음
+const CKEY_SET = '';
+function ckey_() { return PropertiesService.getScriptProperties().getProperty('CKEY') || CKEY_SET; }
+function ccode_(ev) {
+  const sig = Utilities.computeHmacSha256Signature(String(ev), ckey_());
+  return Utilities.base64EncodeWebSafe(sig).replace(/[=_-]/g, '').slice(0, 12);
+}
+function jsonp_(cb, obj) {
+  const s = JSON.stringify(obj).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, '');
+  if (!/^[A-Za-z_$][\w$]{0,40}$/.test(cb || '')) return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(cb + '(' + s + ')').setMimeType(ContentService.MimeType.JAVASCRIPT);
+}
+function customerApi_(p) {
+  try {
+    const k = String(p.k || '');
+    if (!/^[A-Za-z0-9]{12}$/.test(k) || !ckey_()) throw new Error('링크가 맞지 않아요');
+    if (p.view === 'cj') return jsonp_(p.cb, {ok: true, data: cView_(k, p.fresh === '1')});
+    const ids = cIds_(k);
+    if (p.view === 'ct') {
+      const want = String(p.ids || '').split('.').filter(id => ids.has(id)).slice(0, 12);
+      return jsonp_(p.cb, {ok: true, data: want.length ? thumbs_(want, false) : {}});
+    }
+    const id = String(p.id || '');
+    if (!ids.has(id)) throw new Error('볼 수 없는 사진이에요');
+    return jsonp_(p.cb, {ok: true, data: getPhoto(id, false)});
+  } catch (err) {
+    return jsonp_(p.cb, {ok: false, msg: String(err && err.message || err)});
+  }
+}
+function cIds_(k) {
+  const hit = C_().get('cid:' + k);
+  if (hit) return new Set(JSON.parse(hit));
+  const v = cView_(k, false);
+  return new Set([].concat.apply([], v.photos.map(d => d.files.map(f => f.id))));
+}
+const CU_LABEL = {prot: '보양 (바닥·가구 보호)', demo: '철거', waste: '폐기물 처리', plumb: '설비 (배관)', elec: '전기', wp1: '방수 · 액체방수', wp2: '방수 · 도막 1차',
+  wp3: '방수 · 도막 2차', tile: '타일 시공', meji: '줄눈 (메지)', sani: '도기 설치 (변기·세면대)', dome: '돔천장', sil: '실리콘 마감', etc: '마무리 작업'};
+const CU_ORDER = ['prot', 'demo', 'waste', 'plumb', 'elec', 'wp1', 'wp2', 'wp3', 'tile', 'meji', 'sani', 'dome', 'sil', 'etc'];
+const CK_LABEL = {prot: '보양', demo: '철거', waste: '폐기물 처리', plumb: '설비', elec: '전기', wp: '방수', tile: '타일 시공', sani: '도기 설치', dome: '돔천장', sil: '실리콘 마감', etc: '마무리 작업'};
+function cDays_(a, b) {
+  const out = [], d = new Date(a + 'T00:00:00Z'), end = new Date(b + 'T00:00:00Z');
+  for (let i = 0; d <= end && i < 120; i++) { out.push(Utilities.formatDate(d, 'UTC', 'yyyy-MM-dd')); d.setUTCDate(d.getUTCDate() + 1); }
+  return out;
+}
+// 일정 하나의 날짜별 공정 [{d, work, marked}]
+function cEvDays_(e) {
+  const end = e.end && e.end >= e.start ? e.end : e.start, off = new Set(e.off || []);
+  const plan = e.plan || {}, doneDays = e.doneDays || {}, kera = /케라폭시/.test(e.title || '');
+  const lab = u => kera && u === 'tile' ? '케라폭시 줄눈' : CU_LABEL[u];
+  const days = Object.keys(plan).filter(d => d >= e.start && d <= end && !off.has(d) && (plan[d] || []).length).map(d => {
+    const us = (plan[d] || []).filter(u => CU_LABEL[u]).sort((a, b) => CU_ORDER.indexOf(a) - CU_ORDER.indexOf(b));
+    const dd = doneDays[d] || [];
+    return {d: d, work: us.map(lab), marked: !!e.allDone || (us.length > 0 && us.every(u => dd.indexOf(u) >= 0))};
+  }).filter(x => x.work.length);
+  // 날짜별 공정을 안 짠 날이라도 팀이 들어간 날(crew)은 공정 이름으로 · 둘 다 없으면 기간 전체
+  const ks = (e.kinds || []).map(x => kera && x === 'tile' ? '케라폭시 줄눈' : CK_LABEL[x]).filter(Boolean), gen = ks.length ? ks : ['시공'];
+  const have = new Set(days.map(x => x.d)), crew = e.crew || {};
+  Object.keys(crew).filter(d => d >= e.start && d <= end && !off.has(d) && !have.has(d) && (crew[d] || []).length)
+    .forEach(d => days.push({d: d, work: gen, marked: !!e.allDone}));
+  if (!days.length) cDays_(e.start, end).filter(d => !off.has(d)).forEach(d => days.push({d: d, work: gen, marked: !!e.allDone}));
+  return days;
+}
+function cView_(k, fresh) {
+  const ck = 'cv:' + k;
+  if (!fresh) { const hit = C_().get(ck); if (hit) return JSON.parse(hit); }
+  const data = JSON.parse(UrlFetchApp.fetch(DATA_URL + '?t=' + Date.now()).getContentText()), E = data.events || {};
+  let ev = C_().get('cev:' + k);
+  if (!ev || !E[ev]) ev = Object.keys(E).find(id => ccode_(id) === k) || '';
+  const e = ev && E[ev];
+  if (!e) throw new Error('현장 정보를 찾지 못했어요. 링크를 방금 받으셨다면 몇 분 뒤 다시 열어 주세요');
+  C_().put('cev:' + k, ev, 21600);
+  // 같은 현장의 다른 일정 (캘린더 고객 공유 창에서 묶은 것: 케라폭시·도기 날 따로 잡은 일정 등)
+  const evs = [ev].concat((Array.isArray(e.custWith) ? e.custWith : []).filter(id => id !== ev && E[id])).slice(0, 8);
+  const today = today_(), byDay = {};
+  evs.forEach(id => cEvDays_(E[id]).forEach(x => {
+    const o = byDay[x.d] || (byDay[x.d] = {d: x.d, work: [], marked: true});
+    x.work.forEach(w => { if (o.work.indexOf(w) < 0) o.work.push(w); });
+    o.marked = o.marked && x.marked;
+  }));
+  const days = Object.keys(byDay).sort().map(d => byDay[d]);
+  let done = 0;
+  days.forEach(x => {
+    x.st = x.marked || x.d < today ? 'done' : x.d === today ? 'today' : 'next';
+    done += x.st === 'done' ? 1 : x.st === 'today' ? 0.5 : 0;
+    delete x.marked;
+  });
+  const finished = days.length > 0 && days.every(x => x.st === 'done');
+  const photoDays = {};
+  evs.forEach(id => cPhotos_(id, E[id]).forEach(d => { (photoDays[d.day] = photoDays[d.day] || []).push.apply(photoDays[d.day], d.files); }));
+  const rooms = [];
+  evs.forEach(id => (E[id].rooms || []).forEach(r => { if (typeof r === 'string' && rooms.indexOf(r) < 0) rooms.push(r); }));
+  const v = {
+    name: String(e.custName || '').trim() || '고객님 댁', rooms: rooms.slice(0, 10),
+    start: days.length ? days[0].d : e.start, end: days.length ? days[days.length - 1].d : (e.end || e.start), today: today,
+    pct: finished ? 100 : days.length ? Math.min(99, Math.round(done / days.length * 100)) : 0, finished: finished,
+    days: days, photos: Object.keys(photoDays).sort().reverse().map(d => ({day: d, files: photoDays[d]})), at: data.at || ''
+  };
+  const ids = [].concat.apply([], v.photos.map(d => d.files.map(f => f.id)));
+  try { C_().put('cid:' + k, JSON.stringify(ids), 21600); } catch (err) {}
+  try { const s = JSON.stringify(v); if (s.length < 95000) C_().put(ck, s, 300); } catch (err) {}
+  return v;
+}
+// 일정 폴더: 설명에 {"ev": 일정id} (캘린더가 적어 둠) → 없으면 이름 "MM.DD 현장이름" → 옛날 이름 "현장이름"
+function cFolder_(ev, e) {
+  const root = getRoot_(), m = /^(\d{4})-(\d\d)-(\d\d)/.exec(e.start || ''), t = clean_(e.title);
+  const names = [m ? clean_(m[2] + '.' + m[3] + ' ' + String(e.title || '').trim()) : '', t].filter(Boolean);
+  const it = root.getFolders(), byName = [];
+  while (it.hasNext()) {
+    const f = it.next();
+    let d = {}; try { d = JSON.parse(f.getDescription() || '{}') || {}; } catch (err) {}
+    if (d.ev === ev) return f;
+    const i = names.indexOf(f.getName());
+    if (i >= 0 && !d.ev && !byName[i]) byName[i] = f; // 다른 일정 것으로 적힌 폴더는 안 씀
+  }
+  return byName[0] || byName[1] || null;
+}
+function cPhotos_(ev, e) {
+  const f = cFolder_(ev, e); if (!f) return [];
+  const days = [], it = f.getFolders();
+  while (it.hasNext()) {
+    const d = it.next(), files = [], fi = d.getFiles();
+    while (fi.hasNext()) {
+      const x = fi.next(), mt = x.getMimeType();
+      if (!/^(image|video)\//.test(mt)) continue;
+      if (/^video\//.test(mt) && x.getSize() > 20 * 1024 * 1024) continue; // 큰 동영상은 고객 화면에선 뺌
+      files.push({id: x.getId(), v: /^video\//.test(mt), n: x.getName()});
+    }
+    files.sort((a, b) => a.n < b.n ? -1 : 1);
+    if (files.length) days.push({day: d.getName(), files: files.map(x => ({id: x.id, v: x.v}))});
+  }
+  days.sort((a, b) => a.day < b.day ? 1 : -1);
+  return days;
 }
