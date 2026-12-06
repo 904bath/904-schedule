@@ -84,6 +84,7 @@
   .grid .pl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;text-shadow:0 1px 6px rgba(0,0,0,.6);pointer-events:none}
   .grid .more{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);color:#fff;font:800 17px Poppins,var(--font)}
   .slot{display:flex;align-items:baseline;gap:8px;margin:12px 0 -4px;font-size:12.5px;color:var(--muted)}.slot b{font:800 12.5px var(--font);color:var(--go)}
+  .mat{list-style:none;margin:0;padding:0}.mat li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14.5px}.mat li:first-child{border-top:0;padding-top:0}.mat b{font-weight:800;white-space:nowrap}
   .nophoto{font-size:12.5px;color:var(--muted);margin-top:6px}
   .call{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
   .call a{display:flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;border-radius:14px;padding:14px 8px;font:800 15px var(--font)}
@@ -207,6 +208,7 @@
     }).join("") + '</ul>';
     h += '</section>';
 
+    if (v.materials && v.materials.length) h += '<section class="card"><h2>사용한 자재</h2><ul class="mat">' + v.materials.map(function(m){ return '<li><span>' + esc(m.n) + '</span><b>' + esc(m.q) + '</b></li>'; }).join("") + '</ul></section>';
     h += '<section class="card"><h2>궁금한 점이 있으신가요?</h2><p class="help">공사 중 궁금하신 점은 언제든 편하게 연락 주세요. 대표가 직접 답변드려요.</p>' +
       '<div class="call"><a class="p" href="tel:' + TEL + '">' + ICON.tel + '전화 상담</a><a class="s" href="sms:' + TEL + '">' + ICON.sms + '문자 보내기</a></div></section>';
     h += '<div class="foot">일정은 현장 상황에 따라 조금 바뀔 수 있어요<br>' + (v.at ? "일정 기준 " + esc(v.at.slice(5, 16).replace("T", " ").replace("-", ".")) + " · " : "") + '<b>90.4 BATH INTERIOR DESIGN</b></div>';

@@ -540,7 +540,10 @@ function cView_(k, fresh) {
     name: String(e.custName || '').trim() || '고객님 댁', rooms: rooms.slice(0, 10),
     start: days.length ? days[0].d : e.start, end: days.length ? days[days.length - 1].d : (e.end || e.start), today: today,
     pct: finished ? 100 : days.length ? Math.min(99, Math.round(done / days.length * 100)) : 0, finished: finished,
-    days: days, photos: Object.keys(photoDays).sort().reverse().map(d => ({day: d, files: photoDays[d]})), at: data.at || ''
+    days: days, photos: Object.keys(photoDays).sort().reverse().map(d => ({day: d, files: photoDays[d]})), at: data.at || '',
+    // 사용한 자재: 일정의 custMaterials = [{n: 이름, q: 수량}]
+    materials: [].concat.apply([], evs.map(id => Array.isArray(E[id].custMaterials) ? E[id].custMaterials : [])).slice(0, 40)
+      .map(m => ({n: String((m && m.n) || '').slice(0, 60), q: String((m && m.q) || '').slice(0, 30)})).filter(m => m.n)
   };
   const ids = [].concat.apply([], v.photos.map(d => d.files.map(f => f.id)));
   try { C_().put('cid:' + k, JSON.stringify(ids), 21600); } catch (err) {}
