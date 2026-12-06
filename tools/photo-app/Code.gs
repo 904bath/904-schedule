@@ -441,7 +441,7 @@ function ccode_(ev) {
   return Utilities.base64EncodeWebSafe(sig).replace(/[=_-]/g, '').slice(0, 12);
 }
 function jsonp_(cb, obj) {
-  const s = JSON.stringify(obj).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, '');
+  const s = JSON.stringify(obj).replace(/</g, '\\x3c').replace(new RegExp('[' + String.fromCharCode(8232, 8233) + ']', 'g'), ''); // JSONP 안전하게
   if (!/^[A-Za-z_$][\w$]{0,40}$/.test(cb || '')) return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.JSON);
   return ContentService.createTextOutput(cb + '(' + s + ')').setMimeType(ContentService.MimeType.JAVASCRIPT);
 }
