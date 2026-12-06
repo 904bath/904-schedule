@@ -470,7 +470,7 @@ function cIds_(k) {
 }
 const CU_LABEL = {prot: '보양 (바닥·가구 보호)', demo: '철거', waste: '폐기물 처리', plumb: '설비 (배관)', elec: '전기', wp1: '방수 · 액체방수', wp2: '방수 · 도막 1차',
   wp3: '방수 · 도막 2차', tile: '타일 시공', meji: '줄눈 (메지)', sani: '도기 설치 (변기·세면대)', dome: '돔천장', sil: '실리콘 마감', etc: '콘센트·악세사리 마감'};
-const CU_ORDER = ['prot', 'demo', 'waste', 'plumb', 'elec', 'wp1', 'wp2', 'wp3', 'tile', 'meji', 'sani', 'dome', 'sil', 'etc'];
+const CU_ORDER = ['prot', 'demo', 'waste', 'plumb', 'elec', 'wp1', 'wp2', 'wp3', 'tile', 'meji', 'dome', 'sani', 'sil', 'etc'];
 const CK_LABEL = {prot: '보양', demo: '철거', waste: '폐기물 처리', plumb: '설비', elec: '전기', wp: '방수', tile: '타일 시공', sani: '도기 설치', dome: '돔천장', sil: '실리콘 마감', etc: '콘센트·악세사리 마감'};
 function cDays_(a, b) {
   const out = [], d = new Date(a + 'T00:00:00Z'), end = new Date(b + 'T00:00:00Z');
@@ -484,8 +484,12 @@ function cEvDays_(e) {
   const lab = u => kera && u === 'tile' ? '케라폭시 줄눈' : CU_LABEL[u];
   const days = Object.keys(plan).filter(d => d >= e.start && d <= end && !off.has(d) && (plan[d] || []).length).map(d => {
     const us = (plan[d] || []).filter(u => CU_LABEL[u]).sort((a, b) => CU_ORDER.indexOf(a) - CU_ORDER.indexOf(b));
-    const dd = doneDays[d] || [];
-    return {d: d, work: us.map(lab), marked: !!e.allDone || (us.length > 0 && us.every(u => dd.indexOf(u) >= 0))};
+    const dd = doneDays[d] || [], br = e.wpBrand ? '(' + String(e.wpBrand).slice(0, 20) + ')' : '';
+    let work = us.map(u => /^wp[23]$/.test(u) && br ? lab(u).replace('도막', '도막' + br) : lab(u));
+    if (us.indexOf('wp2') >= 0 && us.indexOf('wp3') >= 0) { // 도막 1·2차를 같은 날 했으면 한 줄로
+      work = work.filter((w, i) => us[i] !== 'wp3').map((w, i) => w === lab('wp2').replace('도막', '도막' + br) ? '방수 · 도막' + br + ' 1·2차' : w);
+    }
+    return {d: d, work: work, marked: !!e.allDone || (us.length > 0 && us.every(u => dd.indexOf(u) >= 0))};
   }).filter(x => x.work.length);
   // 날짜별 공정을 안 짠 날이라도 팀이 들어간 날(crew)은 공정 이름으로 · 둘 다 없으면 기간 전체
   const ks = (e.kinds || []).map(x => kera && x === 'tile' ? '케라폭시 줄눈' : CK_LABEL[x]).filter(Boolean), gen = ks.length ? ks : ['시공'];
